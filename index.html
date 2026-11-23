@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="BloGDiT learns blocked resampling updates for constraint optimization using an unsupervised Boltzmann-based diffusion objective. NeurIPS 2026.">
+<title>Blocked Gibbs meets Diffusion Transformers: Unsupervised Learning for Constraint Optimization</title>
+<style>
+  :root {
+    color-scheme: light;
+    --navy: #182941;
+    --ink: #282a2e;
+    --muted: #565b62;
+    --rule: #ced2d7;
+    --link: #275987;
+    --sans: "Inter", system-ui, -apple-system, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: white; color: var(--ink); font: 1.09rem/1.62 Georgia, serif; }
+  a { color: var(--link); text-underline-offset: .19em; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+  .wrap { width: min(100% - 3rem, 61rem); margin-inline: auto; }
+  h1, h2, h3, h4 { margin: 0; line-height: 1.22; color: var(--navy); font-family: var(--sans); }
+  h1 { font-size: clamp(1.85rem, 3.4vw, 2.6rem); font-weight: 650; letter-spacing: -.035em; text-wrap: balance; }
+  h2 { font-size: clamp(1.5rem, 2.4vw, 1.95rem); font-weight: 600; letter-spacing: -.025em; margin-bottom: .85rem; }
+  h3 { font-size: 1.22rem; font-weight: 600; }
+  h4 { font-size: 1rem; font-weight: 600; }
+  p { margin: .55rem 0 0; }
+  img { display: block; width: 100%; height: auto; }
+  figure, ol { margin: 0; }
+  figcaption, .secondary, .table-note { font-size: .98rem; color: var(--muted); line-height: 1.5; }
+  figcaption { margin-top: .65rem; }
+  sup { line-height: 0; }
+  .masthead { padding-top: clamp(2rem, 5vw, 3.5rem); text-align: center; font-family: var(--sans); }
+  .venue { font-size: .875rem; margin: 0 0 .55rem; color: var(--muted); }
+  .authors, .affiliations, .resources, .jump-links, .footer-links { display: flex; flex-wrap: wrap; justify-content: center; }
+  .authors { gap: .15rem .95rem; list-style: none; padding: 0; margin: 1.2rem 0 0; color: var(--navy); }
+  .affiliations { gap: .15rem 1rem; font-size: .9rem; }
+  .resources { gap: 1.3rem; margin-top: .8rem; font-size: .98rem; }
+  .jump-links, .footer-links { gap: .2rem 1.1rem; padding: .6rem 0; font: .9rem/1.5 var(--sans); }
+  .jump-links { border-block: 1px solid var(--rule); margin-top: 1.6rem; }
+  .jump-links a { text-decoration: none; }
+  .jump-links a:hover { text-decoration: underline; }
+  main > section { margin-block: 3.4rem; scroll-margin-top: 1.5rem; }
+  #takeaways { margin-top: 1.7rem; }
+  .lede, .takeaway, .result > p, .table-note { max-width: 76ch; }
+  .takeaway { margin: 1rem auto 0; }
+  .process-boards, .motivation-grid, .background-grid, .equation-grid, .benchmarks { display: grid; gap: 1.25rem 2rem; }
+  .process-boards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-card { text-align: center; }
+  .board-card h3 { font-size: 1.07rem; }
+  .board-pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem; margin: .8rem 0 .45rem; }
+  .board-pair img { max-width: 155px; margin: 0 auto .35rem; }
+  .board-label, .legend, .process-label, .trajectory-details p, .pair-labels { font: .88rem/1.45 var(--sans); }
+  .board-arrow { color: var(--muted); }
+  .motivation-grid, .background-grid { grid-template-columns: 1.15fr 1fr; align-items: center; }
+  .motivation-grid h3:not(:first-child) { margin-top: 1.2rem; }
+  .motivation-grid img { max-width: 400px; margin-inline: auto; }
+  .steps { padding: 0; list-style: none; }
+  .steps li + li { margin-top: 1.1rem; }
+  .math-row { display: flex; margin-top: .5rem; }
+  .math-pair { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .7rem; }
+  .method-part, .result, .realized { margin-top: 2rem; }
+  .search-overview, .budget-plot, .trajectory { margin-top: 1rem; }
+  .search-mobile, .trajectory-details { display: none; }
+  .budget-plot { max-width: 44rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; }
+  .forward { color: #23643b; }
+  .reverse { color: #196398; }
+  .reverse-steps { padding-left: 1.4rem; margin-top: 1rem; }
+  .reverse-steps li { margin-block: .25rem; }
+  .reverse-steps h4, .reverse-steps p { display: inline; }
+  .reverse-steps h4::after { content: ". "; }
+  .equation-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); margin-top: 1.1rem; }
+  .equation-card { min-width: 0; }
+  .process-row { margin-top: .7rem; }
+  .formula { overflow-x: auto; padding-block: .35rem; }
+  .process-row math, .bound math { width: max-content; max-width: none; margin: 0; white-space: nowrap; font-size: 1.08rem; }
+  math mtext { font-family: var(--sans); }
+  details { margin-top: .85rem; padding-block: .65rem; border-block: 1px solid var(--rule); }
+  summary { cursor: pointer; font: 600 .98rem/1.5 var(--sans); color: var(--navy); }
+  .details-body { padding-block: .65rem; }
+  .loss-rows { margin: .7rem 0; }
+  .loss-rows > div { display: flex; align-items: center; gap: 1rem; }
+  .loss-rows dt { font-weight: 600; min-width: 13rem; }
+  .loss-rows dd { margin: 0; }
+  .mask-grid, .sequence-grid { display: grid; gap: 1rem; margin-top: 1rem; }
+  .mask-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mask-grid img { max-width: 200px; margin: auto; }
+  .mask-grid figcaption { text-align: center; }
+  .mask-grid strong { display: block; color: var(--ink); }
+  .sequence-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sequence-card { display: grid; gap: .35rem; }
+  .sequence-card h4 { border-bottom: 1px solid var(--rule); padding-bottom: .3rem; }
+  .pair-labels { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+  .experiments-figure { margin-bottom: 1.2rem; }
+  .benchmarks { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); align-items: start; gap: 2rem; margin-top: 1.3rem; }
+  .benchmark h4 { margin-bottom: .55rem; }
+  .benchmark p { font-size: .98rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; border-block: 1.5px solid var(--navy); font: .96rem/1.42 Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
+  th, td { text-align: right; padding: .26rem .45rem; white-space: nowrap; }
+  thead { border-bottom: 1px solid var(--rule); }
+  thead th { font-weight: 600; }
+  thead tr:first-child > :first-child, tbody th { text-align: left; }
+  th[colspan] { text-align: center; }
+  tbody th { font-weight: normal; }
+  tbody tr:nth-child(2), tbody tr:nth-last-child(2) { border-top: 1px solid var(--rule); }
+  .table-note { margin-top: .55rem; }
+  footer { border-top: 1px solid var(--rule); padding: .5rem 0 1.5rem; }
+  .citation-heading { display: flex; align-items: center; gap: 1rem; }
+  .citation-heading h2 { margin: 0; }
+  .citation-heading button {
+    margin-left: auto;
+    border: 1px solid var(--rule);
+    border-radius: .25rem;
+    padding: .35rem .8rem;
+    background: white;
+    color: var(--link);
+    font: .9rem var(--sans);
+    cursor: pointer;
+  }
+  #bibtex pre {
+    margin: .8rem 0 0;
+    padding: clamp(.9rem, 2vw, 1.35rem);
+    background: #f4f6f8;
+    border: 1px solid var(--rule);
+    border-radius: .4rem;
+    color: var(--navy);
+  }
+  #bibtex code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: .9rem/1.55 ui-monospace, monospace; }
+  #copy-status { font: .875rem var(--sans); color: var(--muted); }
+  @media (max-width: 950px) {
+    .equation-grid, .benchmarks { grid-template-columns: minmax(0, 1fr); }
+    .benchmark { max-width: 44rem; }
+  }
+  @media (max-width: 750px) {
+    .wrap { width: calc(100% - 2rem); }
+    main > section { margin-block: 2.5rem; }
+    .process-boards, .motivation-grid, .background-grid, .sequence-grid { grid-template-columns: minmax(0, 1fr); }
+    .process-boards, .sequence-card { max-width: 29rem; margin-inline: auto; }
+    .mask-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .search-overview, .trajectory-overview { display: none; }
+    .search-mobile, .trajectory-details { display: grid; gap: .65rem; margin-top: .75rem; }
+    .trajectory-details img, .background-grid figure { max-width: 28rem; }
+    .loss-rows > div { display: block; margin-top: .5rem; }
+    .loss-rows math { width: max-content; margin: 0; }
+    .sequence-card { width: 100%; }
+    table { font-size: .9rem; }
+    th, td { padding-inline: .32rem; }
+    th { white-space: normal; }
+    .benchmark th:first-child { min-width: 4.8rem; }
+  }
+</style>
+</head>
+<body id="top">
+<header class="wrap masthead">
+  <p class="venue">NeurIPS 2026</p>
+  <h1>Blocked Gibbs meets Diffusion Transformers: Unsupervised Learning for Constraint Optimization</h1>
+  <ul class="authors" aria-label="Authors">
+    <li>
+    <a href="https://xuwil.github.io/" target="_blank" rel="noopener noreferrer">
+    Yudong Will Xu
+    </a><sup>1,2</sup>
+    </li>
+    <li>Wenhao Li<sup>1,2</sup></li>
+    <li>Xiaoyu Wang<sup>1</sup></li>
+    <li>Scott Sanner<sup>1,2</sup></li>
+    <li>Elias B. Khalil<sup>1</sup></li>
+  </ul>
+  <p class="affiliations secondary"><span><sup>1</sup> University of Toronto</span><span><sup>2</sup> Vector Institute</span></p>
+  <div class="resources" aria-label="Project resources">
+    <a href="https://arxiv.org/abs/2605.25129v2">Paper</a>
+    <a href="https://github.com/khalil-research/BloGDiT">Code</a>
+    <a href="assets/poster.pdf">Poster</a>
+  </div>
+  <nav class="jump-links" aria-label="On this page">
+    <a href="#takeaways">Key takeaways</a>
+    <a href="#motivation">Motivation</a>
+    <a href="#background">Background</a>
+    <a href="#method">Method</a>
+    <a href="#experiments">Experiments</a>
+    <a href="#bibtex">BibTeX</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section id="takeaways" aria-labelledby="takeaways-title">
+    <h2 id="takeaways-title">Key takeaways</h2>
+    <figure>
+      <!-- Boards from the manuscript's Sudoku intuition figure (fig:sudoku_intuition). -->
+      <div class="process-boards">
+        <div class="board-card">
+          <h3>Standard diffusion</h3>
+          <div class="board-pair">
+            <div><img src="assets/standard-early.webp" width="480" height="480" alt="Sudoku board with strong noise across every cell."><span class="board-label">Early · Large noise</span></div>
+            <span class="board-arrow" aria-hidden="true">→</span>
+            <div><img src="assets/standard-late.webp" width="480" height="480" alt="Sudoku board with weaker noise across every cell."><span class="board-label">Late · Small noise</span></div>
+          </div>
+        </div>
+        <div class="board-card blocked">
+          <h3>Blocked Gibbs diffusion</h3>
+          <div class="board-pair">
+            <div><img src="assets/blocked-early.webp" width="480" height="480" alt="Sudoku board with noise on many cells and locks on the rest."><span class="board-label">Early · Large block</span></div>
+            <span class="board-arrow" aria-hidden="true">→</span>
+            <div><img src="assets/blocked-late.webp" width="480" height="480" alt="Sudoku board with noise on two cells and locks on the rest."><span class="board-label">Late · Small block</span></div>
+          </div>
+        </div>
+      </div>
+      <figcaption>Standard diffusion applies progressively smaller denoising updates to all variables. BloGDiT instead denoises selected blocks with a fixed forward noise scale, while annealing the block size from large to small. Locks indicate variables copied unchanged; pixelated cells indicate the selected block.</figcaption>
+    </figure>
+    <!-- Manuscript Introduction and Table 2 (tab:combined_results), Sudoku Hard. -->
+    <p class="takeaway">BloGDiT performs iterative block resampling: early steps modify large blocks for global exploration, while later steps focus on smaller blocks for local refinement. On hard Sudoku, <strong>BloGDiT achieves 94.1% accuracy</strong>, compared to <strong>48.6% for DiT</strong>. On large-scale MaxCut, it reduces the average gap from 162.00 to 32.75.</p>
+  </section>
+
+  <section id="motivation" aria-labelledby="motivation-title">
+    <h2 id="motivation-title">Motivation</h2>
+    <div class="motivation-grid">
+      <div>
+        <h3>Why blocked Gibbs diffusion?</h3>
+        <p>Improving a near-feasible solution often requires changing a selected subset of variables while preserving the rest. Standard diffusion denoises all variables at every step and can disrupt already-correct assignments.</p>
+        <h3>Why unsupervised learning?</h3>
+        <p>Solution samples are often difficult to obtain for complex constraint problems. BloGDiT uses differentiable problem energies in an unsupervised Boltzmann objective to learn a reusable proposal mechanism without solution labels.</p>
+      </div>
+      <figure>
+        <!-- Final poster, Motivation panel. See also manuscript Fig. 2 (fig:sudoku_intuition). -->
+        <img src="assets/motivation-sudoku.webp" width="416" height="176" alt="Two small Sudoku boards illustrate how an update to the whole board can introduce errors in cells that were correct.">
+        <figcaption>A global update changes previously correct entries without resolving the original constraint violations.</figcaption>
+      </figure>
+    </div>
+    <!-- Manuscript Fig. 1 (fig:traj_intuition) and Appendix app:traj_plot. -->
+    <figure class="method-part">
+      <h3>Learned proposals for Sudoku</h3>
+      <p class="lede">Classical sampling methods typically solve each instance from scratch using hand-designed proposal mechanisms. BloGDiT instead learns a reusable proposal mechanism across instances. In this Sudoku example, the non-learned baseline makes many exploratory updates, several of which remain close to the initial assignment.</p>
+      <img class="search-overview" src="assets/sudoku-search-paths.webp" width="1500" height="249" alt="Projected search paths for one Sudoku instance. Non-learned sampling explores around initialization over 1,024 steps. BloGDiT approaches the target in three steps.">
+      <div class="search-mobile">
+        <h4>Non-learned sampling · 1,024 steps</h4>
+        <img src="assets/search-baseline.webp" width="1335" height="106" alt="The baseline makes many exploratory moves, some revisiting the starting region.">
+        <h4>BloGDiT · 3 steps</h4>
+        <img src="assets/search-blogdit.webp" width="1335" height="92" alt="The learned sampler moves directly toward the target.">
+      </div>
+      <figcaption>Both trajectories are visualized in the same two-dimensional projection of the solution space. The cross marks initialization, the circle the final sample, and the star the target solution.</figcaption>
+    </figure>
+  </section>
+
+  <section id="background" aria-labelledby="background-title">
+    <h2 id="background-title">Constraint optimization as Boltzmann sampling</h2>
+    <div class="background-grid">
+      <ol class="steps">
+        <li>
+          <h3>Constrained optimization</h3>
+          <div class="math-row"><div class="math-pair"><math display="block"><mrow><munder><mi>min</mi><mrow><mi>X</mi><mo>∈</mo><mi>𝒳</mi></mrow></munder><mrow><mi>f</mi><mo>(</mo><mi>X</mi><mo>)</mo></mrow></mrow></math><math display="block"><mrow><mtext>s.t.</mtext><mspace width=".35em"></mspace><mrow><msub><mi>c</mi><mi>j</mi></msub><mo>(</mo><mi>X</mi><mo>)</mo></mrow><mo>=</mo><mtext>true</mtext><mo>,</mo><mo>∀</mo><mi>j</mi><mo>∈</mo><mo>[</mo><mi>m</mi><mo>]</mo></mrow></math></div></div>
+          <p>The goal is to find an assignment <i>X</i> that satisfies all constraints while minimizing the objective.</p>
+        </li>
+        <li>
+          <h3>Energy with constraint penalties</h3>
+          <div class="math-row"><math display="block"><mrow><mrow><mi>E</mi><mo>(</mo><mi>X</mi><mo>)</mo></mrow><mo>=</mo><mrow><mi>f</mi><mo>(</mo><mi>X</mi><mo>)</mo></mrow><mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>m</mi></munderover><msub><mi>λ</mi><mi>j</mi></msub><mrow><msub><mi>φ</mi><mi>j</mi></msub><mo>(</mo><mi>X</mi><mo>)</mo></mrow></mrow></math></div>
+          <p>The energy combines the objective with nonnegative constraint penalties, weighted to prioritize feasible assignments.</p>
+        </li>
+        <li>
+          <h3>Boltzmann distribution</h3>
+          <div class="math-row"><math display="block"><mrow><mrow><msub><mi>p</mi><mi>B</mi></msub><mo>(</mo><mi>X</mi><mo>)</mo></mrow><mo>=</mo><mfrac><mrow><mrow><mi>exp</mi><mo>(</mo><mrow><mo>−</mo><mrow><mi>E</mi><mo>(</mo><mi>X</mi><mo>)</mo></mrow><mo>/</mo><mi>τ</mi></mrow><mo>)</mo></mrow></mrow><mrow><mrow><munder><mo>∑</mo><mrow><mrow><mi>X</mi><mo>′</mo></mrow><mo>∈</mo><mi>𝒳</mi></mrow></munder><mrow><mi>exp</mi><mo>(</mo><mrow><mo>−</mo><mrow><mi>E</mi><mo>(</mo><mrow><mi>X</mi><mo>′</mo></mrow><mo>)</mo></mrow><mo>/</mo><mi>τ</mi></mrow><mo>)</mo></mrow></mrow></mrow></mfrac></mrow></math></div>
+          <p>The Boltzmann distribution assigns higher probability to lower-energy assignments. Decreasing the temperature <i>τ</i> concentrates probability mass near energy minimizers.</p>
+        </li>
+      </ol>
+      <figure>
+        <!-- Final poster, Background panel. Notation and interpretation follow the manuscript's Background. -->
+        <img src="assets/energy.webp" width="795" height="510" alt="An energy curve reaches its minimum where the Boltzmann curves have their peaks.">
+        <figcaption>The Boltzmann distribution concentrates on low-energy assignments as the temperature decreases.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="method" aria-labelledby="method-title">
+    <h2 id="method-title">Blocked Gibbs Diffusion Transformer</h2>
+    <p class="lede">BloGDiT performs iterative block resampling, denoising selected variables conditional on the unmasked part of the current assignment.</p>
+
+    <div class="method-part">
+      <h3>Forward and reverse trajectories</h3>
+      <p class="lede">The forward process applies Gaussian corruption to selected blocks. The reverse chain starts from a Gaussian prior in logit space and denoises each selected block while preserving the remaining variables.</p>
+      <figure class="trajectory">
+        <!-- Manuscript Fig. 3 (fig:placeholder), diffusionv4.pdf. -->
+        <div class="legend"><span class="forward">Forward · left to right</span><span class="reverse">Reverse · right to left</span></div>
+        <img class="trajectory-overview" src="assets/trajectory.webp" width="1350" height="451" alt="Forward and reverse blocked diffusion paths link a solved Sudoku board on the left to a noisy assignment on the right.">
+        <div class="trajectory-details">
+          <div><p>Near the noisy start</p><img src="assets/trajectory-near-noise.webp" width="566" height="359" alt="Early reverse update with a large block of selected cells."></div>
+          <div><p>Near the final assignment</p><img src="assets/trajectory-near-solution.webp" width="566" height="359" alt="Late reverse update with a small block of selected cells."></div>
+        </div>
+        <figcaption>The reverse chain (blue) proceeds from a noisy assignment toward a low-energy solution. Each mask selects a block for conditional resampling.</figcaption>
+      </figure>
+      <ol class="reverse-steps" aria-label="One reverse step">
+        <li><h4>Select a block</h4><p>Sample a binary mask <i>m</i><sub>t</sub> identifying the variables to update.</p></li>
+        <li><h4>Denoise the block</h4><p>The Transformer predicts the Gaussian mean and variance used to resample the selected logits.</p></li>
+        <li><h4>Copy the complement</h4><p>Copy unmasked variables unchanged.</p></li>
+      </ol>
+      <!-- Manuscript Section 4, continuous relaxation, energy function, and base distribution. -->
+      <h4 class="method-part">Diffusion in logit space</h4>
+      <p class="lede">Each Sudoku variable is represented by nine logits, one per possible digit. The model resamples the logits for selected variables, while the given clues remain fixed.</p>
+      <p class="lede">During training, constraint energies are evaluated on continuous assignments obtained by applying a row-wise softmax to the logits. For Graph Coloring, the penalty for an edge is the dot product of its endpoints’ color probabilities, penalizing assignments that favor the same color. At inference, a row-wise argmax produces the discrete assignment.</p>
+    </div>
+
+    <div class="method-part">
+      <h3>Forward and reverse distributions</h3>
+      <p class="lede">We augment each forward and reverse transition with a binary mask that selects the variables to update. The resulting transition factors into mask selection and conditional denoising.</p>
+      <div class="equation-grid">
+        <!-- Manuscript eq:joint_q_diffuco, eq:joint_p, eq:joint_q. -->
+        <article class="equation-card">
+          <h4>Standard diffusion</h4>
+          <div class="process-row forward">
+            <span class="process-label">Forward</span>
+            <div class="formula" tabindex="0"><math display="block"><mrow><mrow><mi>p</mi><mo>(</mo><msub><mi>X</mi><mrow><mn>0</mn><mo>:</mo><mi>T</mi></mrow></msub><mo>)</mo></mrow><mo>=</mo><mrow><msub><mi>p</mi><mi>B</mi></msub><mo>(</mo><msub><mi>X</mi><mn>0</mn></msub><mo>)</mo></mrow><munderover><mo>∏</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><munder><mrow><mrow><mi>p</mi><mo>(</mo><msub><mi>X</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>)</mo></mrow></mrow><mtext>noise all</mtext></munder></mrow></math></div>
+          </div>
+          <div class="process-row reverse">
+            <span class="process-label">Reverse</span>
+            <div class="formula" tabindex="0"><math display="block"><mrow><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo>(</mo><msub><mi>X</mi><mrow><mn>0</mn><mo>:</mo><mi>T</mi></mrow></msub><mo>)</mo></mrow><mo>=</mo><mrow><mi>q</mi><mo>(</mo><msub><mi>X</mi><mi>T</mi></msub><mo>)</mo></mrow><munderover><mo>∏</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><munder><mrow><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo>(</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>∣</mo><msub><mi>X</mi><mi>t</mi></msub><mo>)</mo></mrow></mrow><mtext>denoise all</mtext></munder></mrow></math></div>
+          </div>
+        </article>
+        <article class="equation-card">
+          <h4>Blocked Gibbs diffusion</h4>
+          <div class="process-row forward">
+            <span class="process-label">Forward</span>
+            <div class="formula" tabindex="0"><math display="block"><mrow><mrow><mi>p</mi><mo>(</mo><mrow><msub><mi>X</mi><mrow><mn>0</mn><mo>:</mo><mi>T</mi></mrow></msub><mo>,</mo><msub><mi>m</mi><mrow><mn>1</mn><mo>:</mo><mi>T</mi></mrow></msub></mrow><mo>)</mo></mrow><mo>=</mo><mrow><msub><mi>p</mi><mi>B</mi></msub><mo>(</mo><msub><mi>X</mi><mn>0</mn></msub><mo>)</mo></mrow><munderover><mo>∏</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><munder><mrow><mrow><msub><mi>p</mi><mi>t</mi></msub><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>)</mo></mrow></mrow><mtext>select block</mtext></munder><munder><mrow><mrow><mi>p</mi><mo>(</mo><msub><mi>X</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>,</mo><msub><mi>m</mi><mi>t</mi></msub><mo>)</mo></mrow></mrow><mtext>noise block</mtext></munder></mrow></math></div>
+          </div>
+          <div class="process-row reverse">
+            <span class="process-label">Reverse</span>
+            <div class="formula" tabindex="0"><math display="block"><mrow><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo>(</mo><mrow><msub><mi>X</mi><mrow><mn>0</mn><mo>:</mo><mi>T</mi></mrow></msub><mo>,</mo><msub><mi>m</mi><mrow><mn>1</mn><mo>:</mo><mi>T</mi></mrow></msub></mrow><mo>)</mo></mrow><mo>=</mo><mrow><mi>q</mi><mo>(</mo><msub><mi>X</mi><mi>T</mi></msub><mo>)</mo></mrow><munderover><mo>∏</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><munder><mrow><mrow><msub><mi>q</mi><mrow><mi>θ</mi><mo>,</mo><mi>t</mi></mrow></msub><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>X</mi><mi>t</mi></msub><mo>)</mo></mrow></mrow><mtext>select block</mtext></munder><munder><mrow><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo>(</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>∣</mo><msub><mi>X</mi><mi>t</mi></msub><mo>,</mo><msub><mi>m</mi><mi>t</mi></msub><mo>)</mo></mrow></mrow><mtext>denoise block</mtext></munder></mrow></math></div>
+          </div>
+        </article>
+      </div>
+      <p class="lede">Introducing auxiliary masks does not change the corresponding marginal diffusion trajectory: summing out the masks recovers the distribution over assignments (Proposition 3.1). The Boltzmann distribution remains the target over final assignments.</p>
+    </div>
+
+    <div class="method-part">
+      <h3>Unsupervised training</h3>
+      <p class="lede">Forward KL requires samples from the Boltzmann target, which are generally unavailable for complex constraint problems. We instead minimize a mask-augmented joint KL upper bound on the reverse KL between the model distribution and the Boltzmann target.</p>
+      <details>
+        <summary>Training objective in detail</summary>
+        <div class="details-body">
+          <!-- Manuscript eq:main_loss_func and Appendix Loss derivation (appendix:loss_derivation). -->
+          <p>Let <i>q</i><sub>θ</sub> and <i>p</i> denote the reverse and forward joint distributions over trajectories and auxiliary masks.</p>
+          <div class="formula bound" tabindex="0"><math display="block"><mrow><mrow><mi>KL</mi><mo>(</mo><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo>(</mo><msub><mi>X</mi><mn>0</mn></msub><mo>)</mo></mrow><mo>∥</mo><mrow><msub><mi>p</mi><mi>B</mi></msub><mo>(</mo><msub><mi>X</mi><mn>0</mn></msub><mo>)</mo></mrow><mo>)</mo></mrow><mrow><mo>≤</mo><mrow><mi>KL</mi><mo>(</mo><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo>(</mo><mrow><msub><mi>X</mi><mrow><mn>0</mn><mo>:</mo><mi>T</mi></mrow></msub><mo>,</mo><msub><mi>m</mi><mrow><mn>1</mn><mo>:</mo><mi>T</mi></mrow></msub></mrow><mo>)</mo></mrow><mo>∥</mo><mrow><mi>p</mi><mo>(</mo><mrow><msub><mi>X</mi><mrow><mn>0</mn><mo>:</mo><mi>T</mi></mrow></msub><mo>,</mo><msub><mi>m</mi><mrow><mn>1</mn><mo>:</mo><mi>T</mi></mrow></msub></mrow><mo>)</mo></mrow><mo>)</mo></mrow></mrow></mrow></math></div>
+          <p>Multiplying the joint KL by <i>τ</i> yields energy, entropy, forward noise-matching, and mask distribution-matching terms, up to a constant independent of <i>θ</i>. Expectations are taken under the reverse joint distribution.</p>
+          <dl class="loss-rows">
+            <div><dt>Sample energy</dt><dd class="formula"><math display="block"><mrow><mrow><msub><mi>𝔼</mi><msub><mi>q</mi><mi>θ</mi></msub></msub><mo>[</mo><mrow><mi>E</mi><mo>(</mo><msub><mi>X</mi><mn>0</mn></msub><mo>)</mo></mrow><mo>]</mo></mrow></mrow></math></dd></div>
+            <div><dt>Entropy</dt><dd class="formula"><math display="block"><mrow><mo>−</mo><mi>τ</mi><munderover><mo>∑</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><mrow><msub><mi>𝔼</mi><msub><mi>q</mi><mi>θ</mi></msub></msub><mo>[</mo><mrow><mi>h</mi><mo>(</mo><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo>(</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>∣</mo><msub><mi>X</mi><mi>t</mi></msub><mo>,</mo><msub><mi>m</mi><mi>t</mi></msub><mo>)</mo></mrow><mo>)</mo></mrow><mo>]</mo></mrow></mrow></math></dd></div>
+            <div><dt>Forward noise matching</dt><dd class="formula"><math display="block"><mrow><mo>−</mo><mi>τ</mi><munderover><mo>∑</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><mrow><msub><mi>𝔼</mi><msub><mi>q</mi><mi>θ</mi></msub></msub><mo>[</mo><mrow><mi>log</mi><mrow><mi>p</mi><mo>(</mo><msub><mi>X</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>,</mo><msub><mi>m</mi><mi>t</mi></msub><mo>)</mo></mrow></mrow><mo>]</mo></mrow></mrow></math></dd></div>
+            <div><dt>Mask distribution matching</dt><dd class="formula"><math display="block"><mrow><mo>+</mo><mi>τ</mi><munderover><mo>∑</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><mrow><msub><mi>𝔼</mi><msub><mi>q</mi><mi>θ</mi></msub></msub><mo>[</mo><mrow><mi>log</mi><mfrac><mrow><mrow><msub><mi>q</mi><mrow><mi>θ</mi><mo>,</mo><mi>t</mi></mrow></msub><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>X</mi><mi>t</mi></msub><mo>)</mo></mrow></mrow><mrow><mrow><msub><mi>p</mi><mi>t</mi></msub><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>X</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>)</mo></mrow></mrow></mfrac></mrow><mo>]</mo></mrow></mrow></math></dd></div>
+          </dl>
+          <p>The masked Gaussian transitions yield closed-form entropy and forward noise-matching terms. The mask distribution-matching term vanishes because the forward and reverse processes share the same training mask schedule.</p>
+        </div>
+      </details>
+    </div>
+
+    <div class="method-part">
+      <h3>Which variables enter the block?</h3>
+      <p class="lede">During training, forward and reverse processes use the same time-dependent, state-agnostic Bernoulli mask schedule, with masking rate <i>ρ</i><sub>t</sub>. At inference, the sampler can select blocks adaptively based on model uncertainty or constraint violations.</p>
+      <div class="mask-grid">
+        <!-- Final poster, Adaptive Mask Selection. Policies described in manuscript Appendix app:adaptive_sampling. -->
+        <figure>
+          <img src="assets/mask-random.webp" width="258" height="124" alt="Two vertices are circled across the graph.">
+          <figcaption><strong>Select randomly</strong>Sample vertices at the scheduled rate.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/mask-uncertain.webp" width="258" height="124" alt="Circled vertices have small gaps between their two most likely colors.">
+          <figcaption><strong>Favor uncertain vertices</strong>Prioritize variables with small confidence margins.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/mask-conflicted.webp" width="258" height="124" alt="Both endpoints of a red same-color edge are circled.">
+          <figcaption><strong>Favor conflicted vertices</strong>Prioritize variables involved in violated constraints.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/mask-connected.webp" width="258" height="124" alt="Both endpoints of a sampled edge are circled.">
+          <figcaption><strong>Select connected vertices</strong>Select variables participating in a common constraint.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="experiments" aria-labelledby="experiments-title">
+    <h2 id="experiments-title">Experiments</h2>
+    <figure class="experiments-figure">
+      <!-- Final poster, Experiments panel. Illustrations adapted from ConsFormer examples. -->
+      <div class="sequence-grid">
+        <div class="sequence-card">
+          <h4>Sampling step 1</h4>
+          <p class="secondary">Sudoku</p>
+          <div class="pair-labels" aria-hidden="true"><span>Selected block</span><span>Updated assignment</span></div>
+          <img src="assets/sudoku-1.webp" width="708" height="350" alt="Sudoku with noise on many selected cells at left, and a board with several incorrect digits at right.">
+          <p class="secondary graph-label">Graph coloring</p>
+          <div class="pair-labels" aria-hidden="true"><span>Selected block</span><span>Updated assignment</span></div>
+          <img src="assets/coloring-1.webp" width="708" height="338" alt="Graph with locks marking copied vertices at left. Many red conflict edges remain in the updated coloring at right.">
+        </div>
+        <div class="sequence-card">
+          <h4>Sampling step 50</h4>
+          <p class="secondary">Sudoku</p>
+          <div class="pair-labels" aria-hidden="true"><span>Selected block</span><span>Updated assignment</span></div>
+          <img src="assets/sudoku-50.webp" width="708" height="350" alt="Sudoku with a smaller selected block at left, and fewer incorrect digits at right.">
+          <p class="secondary graph-label">Graph coloring</p>
+          <div class="pair-labels" aria-hidden="true"><span>Selected block</span><span>Updated assignment</span></div>
+          <img src="assets/coloring-50.webp" width="708" height="338" alt="Graph with locks marking copied vertices at left. Fewer red conflict edges remain in the updated coloring at right.">
+        </div>
+        <div class="sequence-card">
+          <h4>Sampling step 1,000</h4>
+          <p class="secondary">Sudoku</p>
+          <div class="pair-labels" aria-hidden="true"><span>Selected block</span><span>Updated assignment</span></div>
+          <img src="assets/sudoku-1000.webp" width="708" height="350" alt="Sudoku with a small selected block at left, and a completed board at right.">
+          <p class="secondary graph-label">Graph coloring</p>
+          <div class="pair-labels" aria-hidden="true"><span>Selected block</span><span>Updated assignment</span></div>
+          <img src="assets/coloring-1000.webp" width="708" height="338" alt="Graph with locks marking copied vertices at left. The updated coloring at right has no red conflict edges.">
+        </div>
+      </div>
+      <figcaption>Illustrative blocked updates on Sudoku and Graph Coloring. Locks mark copied variables, pixelated cells indicate selected Sudoku variables, and red edges indicate coloring conflicts. The masks and graph recolorings are schematic.</figcaption>
+    </figure>
+
+    <p class="lede">We compare BloGDiT with a standard DiT baseline using the same Transformer backbone, training data, unsupervised objective, optimization settings, and inference budget. DiT applies Gaussian denoising to all variables at each step.</p>
+
+    <h3 class="method-part">Benchmark results</h3>
+    <p class="table-note"><strong>Table 2.</strong> Performance comparison across four benchmarks. Bold indicates the best result and underline the second-best result. Higher is better for Sudoku, Graph Coloring, and MIS; lower is better for MaxCut.</p>
+    <div class="benchmarks">
+      <!-- Camera-ready Table 2 (tab:combined_results), Sudoku panel. -->
+      <article class="benchmark">
+        <h4 id="sudoku-results">Sudoku</h4>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="sudoku-results">
+          <table aria-labelledby="sudoku-results" aria-describedby="sudoku-results-metric">
+            <thead><tr><th scope="col">Method</th><th scope="col">Easy ↑</th><th scope="col">Hard ↑</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">OR-Tools</th><td><strong>100</strong></td><td><strong>100</strong></td></tr>
+            <tr><th scope="row">SATNet</th><td>98.3</td><td>3.2</td></tr>
+            <tr><th scope="row">RRN</th><td>99.8</td><td>28.6</td></tr>
+            <tr><th scope="row">Yang et al. (2023)</th><td><strong>100</strong></td><td>32.9</td></tr>
+            <tr><th scope="row">IRED</th><td>99.4</td><td>62.1</td></tr>
+            <tr><th scope="row">RLSA</th><td>4.2</td><td>1.8</td></tr>
+            <tr><th scope="row">ConsFormer</th><td><strong>100</strong></td><td>77.7</td></tr>
+            <tr><th scope="row">DiT</th><td><strong>100</strong></td><td>48.6</td></tr>
+            <tr><th scope="row">BloGDiT</th><td><strong>100</strong></td><td><u>94.1</u></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="secondary" id="sudoku-results-metric">Instances solved (%). Easy is SATNet. Hard is the out-of-distribution RRN split.</p>
+        <p>OR-Tools solves all instances on both splits. BloGDiT achieves the highest accuracy among learned methods on the harder, out-of-distribution RRN split.</p>
+      </article>
+
+      <!-- Camera-ready Table 2 (tab:combined_results), Graph coloring panel. -->
+      <article class="benchmark">
+        <h4 id="color-results">Graph coloring</h4>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="color-results">
+          <table aria-labelledby="color-results" aria-describedby="color-results-metric">
+            <thead><tr><th scope="col" rowspan="2">Method</th><th colspan="2">5 colors</th><th colspan="2">10 colors</th></tr><tr><th scope="col"><i>n</i> = 50 ↑</th><th scope="col"><i>n</i> = 100 ↑</th><th scope="col"><i>n</i> = 100 ↑</th><th scope="col"><i>n</i> = 200 ↑</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">OR-Tools</th><td><strong>83.08</strong></td><td><strong>57.16</strong></td><td>52.41</td><td>10.25</td></tr>
+            <tr><th scope="row">Greedy</th><td>32.42</td><td>0.00</td><td>0.75</td><td>0.00</td></tr>
+            <tr><th scope="row">Feasibility Jump</th><td>82.83</td><td>54.50</td><td>35.66</td><td>6.00</td></tr>
+            <tr><th scope="row">ANYCSP</th><td>79.17</td><td>34.83</td><td>0.00</td><td>0.00</td></tr>
+            <tr><th scope="row">RLSA</th><td>37.83</td><td>0.42</td><td>10.75</td><td>2.50</td></tr>
+            <tr><th scope="row">ConsFormer</th><td>81.00</td><td>47.33</td><td><u>52.60</u></td><td>11.92</td></tr>
+            <tr><th scope="row">DiT</th><td>79.75</td><td>48.91</td><td>50.50</td><td><u>14.25</u></td></tr>
+            <tr><th scope="row">BloGDiT</th><td><u>83.00</u></td><td><u>54.67</u></td><td><strong>53.92</strong></td><td><strong>18.58</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="secondary" id="color-results-metric">Instances solved (%). For each color count, the larger graphs are out of distribution.</p>
+        <p>BloGDiT remains competitive with OR-Tools on the 5-color splits and achieves the highest solve rates on both 10-color splits.</p>
+      </article>
+
+      <!-- Camera-ready Table 2 (tab:combined_results), Maximum independent set panel. -->
+      <article class="benchmark">
+        <h4 id="mis-results">Maximum independent set</h4>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="mis-results">
+          <table aria-labelledby="mis-results" aria-describedby="mis-results-metric">
+            <thead><tr><th scope="col">Method</th><th scope="col">RB-small ↑</th><th scope="col">RB-large ↑</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">OR-Tools</th><td><strong>20.10</strong></td><td><strong>42.66</strong></td></tr>
+            <tr><th scope="row">LwD</th><td>19.01</td><td>32.32</td></tr>
+            <tr><th scope="row">INTEL</th><td>18.47</td><td>34.47</td></tr>
+            <tr><th scope="row">DGL</th><td>17.36</td><td>34.50</td></tr>
+            <tr><th scope="row">LTFT</th><td>19.18</td><td>37.48</td></tr>
+            <tr><th scope="row">DIFUSCO</th><td>18.52</td><td>–</td></tr>
+            <tr><th scope="row">RLSA</th><td>19.97</td><td><u>40.19</u></td></tr>
+            <tr><th scope="row">X<sup>2</sup>GNN</th><td><u>20.07</u></td><td>39.28</td></tr>
+            <tr><th scope="row">DiffUCO</th><td>18.88</td><td>38.10</td></tr>
+            <tr><th scope="row">DiT</th><td>8.05</td><td>0.29</td></tr>
+            <tr><th scope="row">BloGDiT</th><td>19.52</td><td>37.05</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="secondary" id="mis-results-metric">Mean independent set size on the two RB test splits.</p>
+        <p>BloGDiT substantially improves over DiT on both RB splits, while OR-Tools achieves the highest average objective values.</p>
+      </article>
+
+      <!-- Camera-ready Table 2 (tab:combined_results), MaxCut panel. -->
+      <article class="benchmark">
+        <h4 id="maxcut-results">MaxCut</h4>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="maxcut-results">
+          <table aria-labelledby="maxcut-results" aria-describedby="maxcut-results-metric">
+            <thead><tr><th scope="col">Method</th><th scope="col">800 ↓</th><th scope="col">1,000 ↓</th><th scope="col">2,000 ↓</th><th scope="col">≥ 3,000 ↓</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">OR-Tools</th><td>143.89</td><td>112.78</td><td>365.89</td><td>378.62</td></tr>
+            <tr><th scope="row">RUNCSP</th><td>185.89</td><td>156.56</td><td>357.33</td><td>401.00</td></tr>
+            <tr><th scope="row">ECO-DQN</th><td>65.11</td><td>54.67</td><td>157.00</td><td>428.25</td></tr>
+            <tr><th scope="row">ECORD</th><td>8.67</td><td>8.78</td><td>39.22</td><td>187.75</td></tr>
+            <tr><th scope="row">ANYCSP</th><td><u>1.22</u></td><td><u>2.44</u></td><td>13.11</td><td>51.63</td></tr>
+            <tr><th scope="row">RLSA</th><td>3.22</td><td>4.00</td><td><u>13.0</u></td><td>66.75</td></tr>
+            <tr><th scope="row">X<sup>2</sup>GNN</th><td>21.11</td><td>6.00</td><td>22.44</td><td><u>46.38</u></td></tr>
+            <tr><th scope="row">DiffUCO</th><td>4.11</td><td>6.33</td><td>31.67</td><td>116.75</td></tr>
+            <tr><th scope="row">ConsFormer</th><td>16.33</td><td>12.44</td><td>52.11</td><td>115.25</td></tr>
+            <tr><th scope="row">DiT</th><td>56.11</td><td>50.00</td><td>101.33</td><td>162.00</td></tr>
+            <tr><th scope="row">BloGDiT</th><td><strong>0.11</strong></td><td><strong>1.33</strong></td><td><strong>7.88</strong></td><td><strong>32.75</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="secondary" id="maxcut-results-metric">Mean absolute gap to the best-known cut size, grouped by the number of vertices in GSET graphs.</p>
+        <p>BloGDiT achieves the smallest average gap across all GSET size buckets. For graphs with at least 3,000 vertices, the gap decreases from 162.00 for DiT to 32.75 for BloGDiT.</p>
+      </article>
+    </div>
+
+    <!-- Camera-ready tab:ablations_big, adaptive mask selection at a matched masking rate. -->
+    <article class="result">
+      <h3>Effect of adaptive mask selection</h3>
+      <p>We ablate adaptive mask selection by replacing it with random block selection at the same masking rate. On MIS-RB-large, the average independent set size increases from <strong>17.16</strong> to <strong>37.05</strong> with adaptive selection. On hard Sudoku, accuracy increases from <strong>88.21%</strong> to <strong>94.12%</strong>.</p>
+    </article>
+
+    <!-- Camera-ready fig:sampling_steps and Appendix app:ablate-T, tab:step_ablation. -->
+    <article class="result">
+      <h3>Number of sampling steps</h3>
+      <p>On Sudoku, accuracy improves rapidly during the early denoising steps and exhibits diminishing returns beyond a few hundred steps. Additional inference steps do not always improve solution quality: on some MaxCut splits, a larger sampling budget increases the gap to the best-known solution.</p>
+      <figure class="budget-plot">
+        <img src="assets/sudoku-sampling-steps.webp" width="1100" height="491" alt="Sudoku accuracy rises steeply early and then levels off across curves with different sampling budgets.">
+        <figcaption>Sudoku accuracy as a function of reverse diffusion steps, evaluated with different inference budgets using the same trained model.</figcaption>
+      </figure>
+    </article>
+
+    <!-- Camera-ready tab:sudoku_masking, appendix “Masking rate and realized changes on Sudoku” (app:realized_change). -->
+    <aside class="realized" aria-labelledby="realized-title">
+      <h3 id="realized-title">Selected cells and changed cells</h3>
+      <p>For Sudoku-RRN with the masking rate annealed from <strong>0.9 to 0.5</strong>, the percentage of selected variables whose discrete assignments change decreases from <strong>88.86%</strong> at the first reverse step to <strong>1.00%</strong> at the final step.</p>
+    </aside>
+  </section>
+  <section id="bibtex" aria-labelledby="bibtex-title">
+    <div class="citation-heading">
+      <h2 id="bibtex-title">BibTeX</h2>
+      <button id="copy-bibtex" type="button" aria-label="Copy BibTeX citation">Copy</button>
+    </div>
+    <pre><code id="citation-text">@inproceedings{xu2026blocked,
+  title={Blocked Gibbs meets Diffusion Transformers: Unsupervised Learning for Constraint Optimization},
+  author={Yudong Will Xu and Wenhao Li and Xiaoyu Wang and Scott Sanner and Elias Boutros Khalil},
+  booktitle={The Fortieth Annual Conference on Neural Information Processing Systems},
+  year={2026},
+  url={https://openreview.net/forum?id=z5oDNb2lwJ}
+}</code></pre>
+    <p id="copy-status" role="status"></p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <nav class="footer-links" aria-label="More on BloGDiT">
+    <a href="https://arxiv.org/abs/2605.25129v2">Read the paper</a>
+    <a href="https://github.com/khalil-research/BloGDiT">View the code</a>
+    <a href="assets/poster.pdf">View the poster</a>
+    <a href="#top">Back to top</a>
+  </nav>
+</footer>
+<script>
+  const citation = document.getElementById('citation-text');
+  const copyStatus = document.getElementById('copy-status');
+  document.getElementById('copy-bibtex').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(citation.textContent);
+      copyStatus.textContent = 'Citation copied.';
+    } catch {
+      // Local files and some embedded browsers restrict Clipboard API access.
+      const range = document.createRange();
+      range.selectNodeContents(citation);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copyStatus.textContent = 'Citation selected. Use your browser’s Copy command.';
+      if (document.execCommand('copy')) {
+        selection.removeAllRanges();
+        copyStatus.textContent = 'Citation copied.';
+      }
+    }
+  });
+</script>
+</body>
+</html>
