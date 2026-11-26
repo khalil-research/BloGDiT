@@ -65,16 +65,16 @@ The paper also reports DiT baselines and additional benchmark settings. For the 
 | [`main_coloring.py`](main_coloring.py) | Trains and evaluates graph coloring models. |
 | [`main_mis.py`](main_mis.py) | Trains and evaluates maximum independent set models. |
 | [`main_cut.py`](main_cut.py) | Trains MaxCut models and evaluates them on Gset graphs. |
-| [`model.py`](model.py) | Defines the Transformer, input embeddings, and learned reverse diffusion step. |
-| [`ams.py`](ams.py) | Selects which variables to resample using the random, critical, margin, and related strategies. |
-| [`noise.py`](noise.py) | Defines the forward Gaussian noise kernel, schedules, and noise-matching term. |
-| [`diffusion_trainer_latent.py`](diffusion_trainer_latent.py) | Runs training, combines loss terms, and saves checkpoints. |
-| [`sampler.py`](sampler.py) | Runs reverse diffusion and decodes latent variables into discrete assignments. |
-| [`csptask.py`](csptask.py) | Loads task data and builds constraint graphs and masks. |
-| [`criterion.py`](criterion.py) | Defines task losses, objectives, and constraint satisfaction metrics. |
-| [`evaluator.py`](evaluator.py) | Measures solution quality under iteration and time budgets. |
-| [`analysis.py`](analysis.py) | Runs benchmark evaluations and writes summary CSVs. |
-| [`utils.py`](utils.py) | Defines command-line arguments shared by the experiment scripts. |
+| [`blogdit/model.py`](blogdit/model.py) | Defines the Transformer, input embeddings, and learned reverse diffusion step. |
+| [`blogdit/ams.py`](blogdit/ams.py) | Selects which variables to resample using the random, critical, margin, and related strategies. |
+| [`blogdit/noise.py`](blogdit/noise.py) | Defines the forward Gaussian noise kernel, schedules, and noise-matching term. |
+| [`blogdit/diffusion_trainer_latent.py`](blogdit/diffusion_trainer_latent.py) | Runs training, combines loss terms, and saves checkpoints. |
+| [`blogdit/sampler.py`](blogdit/sampler.py) | Runs reverse diffusion and decodes latent variables into discrete assignments. |
+| [`blogdit/csptask.py`](blogdit/csptask.py) | Loads task data and builds constraint graphs and masks. |
+| [`blogdit/criterion.py`](blogdit/criterion.py) | Defines task losses, objectives, and constraint satisfaction metrics. |
+| [`blogdit/evaluator.py`](blogdit/evaluator.py) | Measures solution quality under iteration and time budgets. |
+| [`blogdit/analysis.py`](blogdit/analysis.py) | Runs benchmark evaluations and writes summary CSVs. |
+| [`blogdit/utils.py`](blogdit/utils.py) | Defines command-line arguments shared by the experiment scripts. |
 | [`requirements.txt`](requirements.txt) | Lists the Python dependencies. |
 
 ## Citation

@@ -7,11 +7,10 @@ import time
 from pathlib import Path
 
 from torch import optim
-from csptask import CSPClass
-from utils import *
-from noise import *
-from sampler import DiffusionSampler
-from evaluator import TrainerEvaluator
+
+from .evaluator import TrainerEvaluator
+from .noise import Noise
+from .sampler import DiffusionSampler
 
 
 class LatentDiffusionTrainer:

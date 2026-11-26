@@ -1,6 +1,6 @@
 from argparse import BooleanOptionalAction
 
-from ams import SELECTION_STRATEGIES
+from .ams import SELECTION_STRATEGIES
 
 
 def add_args(parser):
