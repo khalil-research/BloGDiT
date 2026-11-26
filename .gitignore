@@ -1,0 +1,15 @@
+data/*
+data
+.idea
+.ipynb_checkpoints
+slurm-outputs/*
+slurm-outputs
+saved_models/*
+saved_models
+results
+results/*
+wandb/*
+wandb
+.DS_Store
+scripts
+scripts/*
